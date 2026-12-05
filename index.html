@@ -5,77 +5,121 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mutasi Masuk - SDN Kapuk 01</title>
   <link rel="icon" type="image/png" href="logo-sdnkapuk01.png" />
-  <script src="./session-guard.js"></script>
-  <script>
-    PortalGuard.init('mutasi-masuk');
-  </script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background-color: #ffffff; font-family: system-ui, -apple-system, sans-serif; }
-    iframe { width: 100%; height: 100%; border: none; display: block; }
-    .guard-msg {
-      display: flex; align-items: center; justify-content: center;
-      height: 100%; text-align: center; padding: 24px; color: #1e293b;
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #f8f9fa;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    iframe#appFrame {
+      width: 100%;
+      height: 100dvh;
+      border: none;
+      display: block;
+    }
+    #fallback-bar {
+      display: none;
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.96);
+      color: #ffffff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      font-size: 12px;
+      align-items: center;
+      gap: 10px;
+      max-width: 92vw;
+    }
+    #fallback-bar a {
+      background: #ffffff;
+      color: #0f172a;
+      text-decoration: none;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      white-space: nowrap;
     }
   </style>
 </head>
 <body>
-  <div id="app-container" style="width:100%; height:100%;"></div>
+  <iframe
+    id="appFrame"
+    src="about:blank"
+    title="Mutasi Masuk - SDN Kapuk 01"
+    allow="fullscreen; clipboard-read; clipboard-write"
+  ></iframe>
+
+  <div id="fallback-bar">
+    <span>Sesi terhambat di browser?</span>
+    <a id="directFrameLink" href="#" target="_top" rel="noopener noreferrer">Buka Langsung</a>
+  </div>
 
   <script>
-    const PORTAL_URL = 'https://sdnkapuk01.github.io/hebat/';
-    const MODULE_KEY = 'mutasi-masuk';
-    // Ganti URL di bawah ini dengan URL Web App GAS setelah Deploy aplikasi Mutasi Masuk
-    const GAS_APP_URL = 'https://script.google.com/macros/s/AKfycbw1RFJD7fWwxHZG1RUlTDcNUrSBnLLYlOUa0_j9Z9LnZGFMwdnhkvYK4xzSu7CQPZTp5w/exec';
+    (function initMutasiMasukWrapper() {
+      const GAS_MUTASI_MASUK_URL = 'https://script.google.com/macros/s/AKfycbw1RFJD7fWwxHZG1RUlTDcNUrSBnLLYlOUa0_j9Z9LnZGFMwdnhkvYK4xzSu7CQPZTp5w/exec';
+      const frame = document.getElementById('appFrame');
+      const fallbackBar = document.getElementById('fallback-bar');
+      const directLink = document.getElementById('directFrameLink');
 
-    (function initSecureIframe() {
-      const container = document.getElementById('app-container');
+      // Menggabungkan query string (?token=...) maupun hash (#token=...) dari URL Portal Utama
+      function buildTargetUrl() {
+        const target = new URL(GAS_MUTASI_MASUK_URL);
 
-      try {
-        const raw = localStorage.getItem('sdnkapuk01_portal_session_v1');
-        if (!raw) {
-          window.location.replace(PORTAL_URL);
-          return;
+        const searchParams = new URLSearchParams(window.location.search);
+        searchParams.forEach(function (val, key) {
+          if (val !== '') {
+            target.searchParams.set(key, val);
+          }
+        });
+
+        const rawHash = (window.location.hash || '').replace(/^#/, '');
+        if (rawHash) {
+          const hashParams = new URLSearchParams(rawHash);
+          hashParams.forEach(function (val, key) {
+            if (val !== '') {
+              target.searchParams.set(key, val);
+            }
+          });
+          target.hash = rawHash;
         }
 
-        const session = JSON.parse(raw);
-        if (!session || !session.token || Date.now() > session.expiresAt) {
-          localStorage.removeItem('sdnkapuk01_portal_session_v1');
-          window.location.replace(PORTAL_URL);
-          return;
-        }
-
-        const allowed = Array.isArray(session.allowedModules) ? session.allowedModules : ['ALL'];
-        const hasAccess = session.role === 'admin' || allowed.includes('ALL') || allowed.includes('kesiswaan') || allowed.includes(MODULE_KEY);
-
-        if (!hasAccess) {
-          container.innerHTML = `
-            <div class="guard-msg">
-              <div>
-                <h2 style="margin-bottom:8px;">Akses Modul Dibatasi</h2>
-                <p style="color:#64748b; margin-bottom:16px;">Akun Anda tidak memiliki izin membuka modul <strong>${MODULE_KEY}</strong>.</p>
-                <a href="${PORTAL_URL}" style="padding:10px 18px; background:#0f172a; color:#fff; border-radius:10px; text-decoration:none; font-size:14px;">Kembali ke Portal Utama</a>
-              </div>
-            </div>`;
-          return;
-        }
-
-        const targetUrl = new URL(GAS_APP_URL);
-        targetUrl.searchParams.set('token', session.token);
-        targetUrl.searchParams.set('role', session.role);
-        targetUrl.searchParams.set('user', session.username);
-        targetUrl.searchParams.set('nama', session.nama);
-
-        container.innerHTML = `
-          <iframe
-            src="${targetUrl.toString()}"
-            title="Mutasi Masuk - SDN Kapuk 01"
-            allow="clipboard-read; clipboard-write"
-            loading="eager"
-          ></iframe>`;
-      } catch (e) {
-        window.location.replace(PORTAL_URL);
+        return target.toString();
       }
+
+      const finalUrl = buildTargetUrl();
+      directLink.href = finalUrl;
+
+      let loaded = false;
+      frame.addEventListener('load', function () {
+        if (frame.src && frame.src !== 'about:blank') {
+          loaded = true;
+        }
+      });
+
+      frame.src = finalUrl;
+
+      setTimeout(function () {
+        if (!loaded) {
+          fallbackBar.style.display = 'flex';
+        }
+      }, 6500);
+
+      // Menjaga navigasi tetap berada di dalam wrapper GitHub Pages
+      history.pushState(null, '', location.href);
+      window.addEventListener('popstate', function () {
+        history.pushState(null, '', location.href);
+      });
     })();
   </script>
 </body>
